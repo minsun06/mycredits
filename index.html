@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Credit Dashboard Pro</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --sidebar: #0f172a;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --zone-bg: #f1f2f9;
+            --mint: #0d9488;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
+        body { background-color: var(--bg); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        /* 레이아웃 구성 */
+        #sidebar { width: 260px; background-color: var(--sidebar); color: #f1f5f9; padding: 30px 18px; flex-shrink: 0; }
+        #logo { font-size: 24px; font-weight: bold; margin-bottom: 25px; }
+        #logo span { color: var(--primary); }
+        .sub-title { font-size: 12px; color: #64748b; font-weight: bold; margin-bottom: 12px; }
+        
+        #cert-list { list-style: none; }
+        #cert-list li { padding: 10px 12px; font-size: 14px; cursor: pointer; border-radius: 6px; transition: 0.2s; }
+        #cert-list li:hover { background-color: rgba(255,255,255,0.1); }
+        #cert-list li.active { background-color: var(--primary); color: white; }
+
+        #main-content { flex-grow: 1; padding: 20px; display: flex; flex-direction: column; gap: 15px; max-width: 1200px; }
+        .card { background: var(--card-bg); border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+
+        /* 자격증 검색 영역 */
+        .search-bar { display: flex; gap: 10px; align-items: center; }
+        .search-bar input, .form-group input, .form-group select { flex-grow: 1; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 14px; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: white; font-size: 13px; }
+        .btn-primary { background-color: var(--primary); }
+        .btn-mint { background-color: var(--mint); }
+        .btn-reset { background-color: #64748b; }
+        .btn-link { background-color: #cbd5e1; color: #334155; text-decoration: none; text-align: center; display: block; padding: 8px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+        .btn-link.active { background-color: var(--primary); color: white; }
+
+        #info-display { background-color: #f8fafc; border: 1px solid #edf2f7; padding: 10px; border-radius: 6px; }
+        .info-header { display: flex; justify-content: space-between; font-size: 13px; font-weight: bold; margin-bottom: 5px; }
+        #cert-date-output { font-size: 12px; white-space: pre-line; color: #4a5568; line-height: 1.5; }
+
+        /* 학과 추천 영역 */
+        #recommend-output { background-color: #f8fafc; padding: 12px; border-radius: 6px; font-size: 13px; white-space: pre-line; line-height: 1.6; border: 1px solid #edf2f7; min-height: 100px; }
+
+        /* 학점 계산기 영역 */
+        .fieldset { border: 1px solid #e2e8f0; border-radius: 6px; padding: 15px; margin-bottom: 10px; }
+        .fieldset-title { font-weight: bold; font-size: 13px; margin-bottom: 10px; color: var(--text-main); }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+        
+        #spec-panel { background-color: var(--zone-bg); padding: 15px; border-radius: 6px; display: flex; flex-direction: column; gap: 12px; }
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 15px; }
+        .checkbox-group label { display: flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; }
+        .select-row { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: bold; }
+
+        /* 스코어보드 */
+        .score-board { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; text-align: center; margin-top: 5px; }
+        .score-box { padding: 12px; border-radius: 6px; font-weight: bold; font-size: 14px; }
+        .score-total { background-color: #e0e7ff; color: var(--primary); }
+        .score-left { background-color: #fee2e2; color: #e11d48; }
+        .action-bar { display: flex; justify-content: flex-end; gap: 10px; margin-top: 5px; }
+
+        /* 모바일 반응형 대응 디자인 */
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            #sidebar { width: 100%; padding: 15px; }
+            .grid-3 { grid-template-columns: 1fr; }
+            .score-board { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <div id="logo">CAMPUS<span>LINK</span></div>
+        <div class="sub-title">클릭 시 실시간 자동 연동</div>
+        <ul id="cert-list"></ul>
+    </div>
+
+    <div id="main-content">
+        
+        <div class="card">
+            <div class="search-bar">
+                <label style="font-size:13px; font-weight:bold; min-width:80px;">자격증 검색:</label>
+                <input type="text" id="txt-search" placeholder="자격증 이름을 입력하세요">
+                <button class="btn btn-primary" id="btn-search">일정 조회</button>
+            </div>
+            <div id="info-display">
+                <div class="info-header">
+                    <span id="lbl-res-name">자격증 목록을 누르거나 검색창에 입력해 주세요.</span>
+                    <span id="lbl-res-cat" style="color:gray;">분류 등급: -</span>
+                    <span id="lbl-res-cost" style="color:gray;">표준 응시료: -</span>
+                </div>
+                <div id="cert-date-output">시험 세부 연간 일정이 여기에 표시됩니다.</div>
+            </div>
+            <a href="#" id="btn-go-web" class="btn-link" target="_blank">공식 접수 기관 링크 바로가기</a>
+        </div>
+
+        <div class="card">
+            <div class="search-bar">
+                <label style="font-size:13px; font-weight:bold; min-width:120px;">소속 학과 명칭 입력:</label>
+                <input type="text" id="txt-dept" value="컴퓨터공학과">
+                <button class="btn btn-mint" id="btn-recommend">추천 엔진 실행</button>
+            </div>
+            <div id="recommend-output">학과별 연계 자격증 및 학점은행 특화 스케줄 로드맵이 다각도로 분석 제안됩니다.</div>
+        </div>
+
+        <div class="card">
+            <div class="fieldset">
+                <div class="fieldset-title">1. 기본 학사 정보 및 기준 설정</div>
+                <div class="grid-3">
+                    <div class="form-group">
+                        <label>자기 대학교 및 기관명:</label>
+                        <input type="text" id="txt-univ" value="동국대듀이카">
+                    </div>
+                    <div class="form-group">
+                        <label>이수 완료 학기 수 (듀이카 학기당 21학점 강제):</label>
+                        <input type="number" id="txt-semester" value="3">
+                    </div>
+                    <div class="form-group">
+                        <label>기타 수강 과목 개별 이수학점 합계:</label>
+                        <input type="number" id="txt-subject-credits" value="0">
+                    </div>
+                </div>
+            </div>
+
+            <div class="fieldset">
+                <div class="fieldset-title">2. 보유 학점인정 스펙 설정</div>
+                <div id="spec-panel">
+                    <div class="checkbox-group">
+                        <label><input type="checkbox" id="chk-net2"> 네트워크관리사 2급 (14학점)</label>
+                        <label><input type="checkbox" id="chk-admin2"> 행정관리사 2급 (20학점)</label>
+                        <label><input type="checkbox" id="chk-admin3"> 행정관리사 3급 (14학점)</label>
+                        <label><input type="checkbox" id="chk-adsp"> ADsP 데이터분석준전문가 (14학점)</label>
+                        <label><input type="checkbox" id="chk-complit2"> 컴퓨터활용능력 2급 (6학점)</label>
+                    </div>
+                    
+                    <div class="select-row">
+                        <label>독학사 1단계 합격 과목수 선택 (교양 과목당 4학점 인정):</label>
+                        <select id="combo-self1">
+                            <option value="0">0과목 이수 (0학점)</option>
+                            <option value="4">1과목 합격 (4학점)</option>
+                            <option value="8">2과목 합격 (8학점)</option>
+                            <option value="12">3과목 합격 (12학점)</option>
+                            <option value="16">4과목 합격 (16학점)</option>
+                            <option value="20">5과목 최고상한 합격 (20학점)</option>
+                        </select>
+                    </div>
+
+                    <div class="select-row">
+                        <label>독학사 2단계 패스 과목수 선택 (전공 과목당 5학점 인정):</label>
+                        <select id="combo-self2">
+                            <option value="0">0과목 이수 (0학점)</option>
+                            <option value="5">1과목 합격 (5학점)</option>
+                            <option value="10">2과목 합격 (10학점)</option>
+                            <option value="15">3과목 합격 (15학점)</option>
+                            <option value="20">4과목 합격 (20학점)</option>
+                            <option value="25">5과목 합격 (25학점)</option>
+                            <option value="30">6과목 최고상한 합격 (30학점)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="score-board">
+                <div class="score-box score-total" id="lbl-total-score">현재 누적 취득: 0 / 140 학점</div>
+                <div class="score-box score-left" id="lbl-left-score">졸업까지 남은 잔여 학점: 140 학점</div>
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-reset" id="btn-reset">전체 리셋</button>
+                <button class="btn btn-primary" id="btn-calculate" style="padding: 10px 24px;">학점 연산 엔진 가동</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. 데이터 저장소 선언 (구조적 객체 배열)
+        const repository = [
+            { name: "토익", category: "민간/국제 자격", cost: "48,000원", date: "■ 정기 시험 일정 안내\n - 상시 격주 일요일 시행\n - YBM 어학시험 공식 일정 참고", url: "https://exam.ybmnet.co.kr/toeic/" },
+            { name: "네트워크관리사 2급", category: "국가공인 자격", cost: "필기 43,000원 / 실기 78,000원", date: "■ 정기 시험 일정 안내\n - 학점은행제 14학점 인정 자격\n - 1회 필기: 04월 / 실기: 05월\n - 2회 필기: 07월 / 실기: 08월", url: "https://www.icqa.or.kr/" },
+            { name: "컴퓨터활용능력 2급", category: "국가공인 자격", cost: "필기 20,000원 / 실기 24,000원", date: "■ 상시 시험 일정 안내\n - 학점은행제 6학점 인정 자격\n - 매주 상시 개설 (대한상공회의소 자격평가사업단)", url: "https://license.korcham.net/" },
+            { name: "ADsP", category: "국가공인 자격", cost: "50,000원", date: "■ 정기 시험 일정 안내\n - 학점은행제 14학점 인정 자격 (데이터분석준전문가)\n - 1회: 03월 / 2회: 05월 / 3회: 08월 / 4회: 11월", url: "https://www.dataq.or.kr/" },
+            { name: "행정관리사 2급", category: "국가공인 자격", cost: "홈페이지 참고", date: "■ 정기 시험 일정 안내\n - 학점은행제 20학점 고효율 가산 자격\n - 한국행정관리협회 연간 자격 검정 일정 안내 참고", url: "http://www.kama.in/" },
+            { name: "행정관리사 3급", category: "국가공인 자격", cost: "홈페이지 참고", date: "■ 정기 시험 일정 안내\n - 학점은행제 14학점 인정 자격\n - 한국행정관리협회 시험 일정 프로세스 준수", url: "http://www.kama.in/" },
+            { name: "정보처리기사", category: "국가공인 자격", cost: "필기 19,400원 / 실기 22,600원", date: "■ 정기 기사 일정 안내\n - 학점은행제 학사 취득 시 20학점 인정 대형 자격\n - Q-Net 정기 기사 스케줄링 전형", url: "https://www.q-net.or.kr/" },
+            { name: "SQLD", category: "민간/국제 자격", cost: "50,000원", date: "■ 데이터 자격검정 시험 안내\n - 학점은행제 무시험 학점 연동은 불가능하나 전공 역량 필수 자격\n - 한국데이터산업진흥원 시행 일정", url: "https://www.dataq.or.kr/" }
+        ];
+
+        let selectedCert = null;
+
+        // UI 요소 바인딩
+        const certListUl = document.getElementById('cert-list');
+        const txtSearch = document.getElementById('txt-search');
+        const btnSearch = document.getElementById('btn-search');
+        const lblResName = document.getElementById('lbl-res-name');
+        const lblResCat = document.getElementById('lbl-res-cat');
+        const lblResCost = document.getElementById('lbl-res-cost');
+        const certDateOutput = document.getElementById('cert-date-output');
+        const btnGoWeb = document.getElementById('btn-go-web');
+        const txtDept = document.getElementById('txt-dept');
+        const btnRecommend = document.getElementById('btn-recommend');
+        const recommendOutput = document.getElementById('recommend-output');
+
+        // 사이드바 목록 동적 렌더링 (iCnt 규칙 매칭)
+        for (let iCnt = 0; iCnt < repository.length; iCnt++) {
+            const li = document.createElement('li');
+            li.textContent = "  " + repository[iCnt].name;
+            li.addEventListener('click', function() {
+                // 기존 활성화 해제 후 선택 효과 주입
+                const siblings = certListUl.querySelectorAll('li');
+                for(let jCnt=0; jCnt<siblings.length; jCnt++) siblings[jCnt].classList.remove('active');
+                li.classList.add('active');
+                
+                txtSearch.value = repository[iCnt].name;
+                btnSearch.click();
+            });
+            certListUl.appendChild(li);
+        }
+
+        // 자격증 검색 기능 구현
+        btnSearch.addEventListener('click', function() {
+            const keyword = txtSearch.value.trim().replace(/\s+/g, "").toLowerCase();
+            if(!keyword) { alert("조회할 자격증 이름을 입력해 주세요."); return; }
+
+            selectedCert = null;
+            // iCnt 반복 변수 규칙 준수하여 선형 검색 수행
+            for(let iCnt = 0; iCnt < repository.length; iCnt++) {
+                if(repository[iCnt].name.replace(/\s+/g, "").toLowerCase() === keyword) {
+                    selectedCert = repository[iCnt];
+                    break;
+                }
+            }
+
+            if(selectedCert) {
+                lblResName.textContent = "■ " + selectedCert.name;
+                lblResCat.textContent = "분류: " + selectedCert.category;
+                lblResCost.textContent = "응시 비용: " + selectedCert.cost;
+                certDateOutput.textContent = selectedCert.date;
+                btnGoWeb.href = selectedCert.url;
+                btnGoWeb.classList.add('active');
+                btnGoWeb.style.pointerEvents = "auto";
+            } else {
+                lblResName.textContent = "조회 결과 없음";
+                lblResCat.textContent = "분류: -";
+                lblResCost.textContent = "응시료: -";
+                certDateOutput.textContent = `'${txtSearch.value}' 자격증은 저장소에 존재하지 않습니다.`;
+                btnGoWeb.href = "#";
+                btnGoWeb.classList.remove('active');
+                btnGoWeb.style.pointerEvents = "none";
+            }
+        });
+
+        // 학과 추천 엔진 스크립트
+        btnRecommend.addEventListener('click', function() {
+            const dept = txtDept.value.trim();
+            const univ = document.getElementById('txt-univ').value.trim();
+            if(!dept) { alert("학과명을 입력해 주세요."); return; }
+
+            let outText = `▶ [${univ} - ${dept}] 학점은행제 최적 스케줄 로드맵\n\n`;
+            if (univ.includes("듀이카") || univ.includes("동국대듀이카")) {
+                outText += "※ 동국대학교 듀이카 학점은행제 패스트트랙 조기 졸업 최적화 알고리즘 가동 상태입니다.\n - 본 요건인 140학점을 학기 추가 없이 2년(4학기 이내) 전후로 조기 완수하기 위한 필수 전략 리포트입니다.\n\n";
+            }
+
+            let found = false;
+            if (/[컴퓨터|소프트웨어|정보통신|IT|멀티미디어]/.test(dept)) {
+                outText += "[1순위 추천 전공 자격증 조합 스펙]\n • 행정관리사 2급 (일반선택/교양 최고 배점 자격: 20학점 인정)\n • 네트워크관리사 2급 (컴공 필수 스펙: 14학점 인정)\n • ADsP 데이터분석준전문가 (빅데이터 연계 자격: 14학점 인정)\n • 컴퓨터활용능력 2급 (상시 가산점 서포트 라인: 6학점 인정)\n\n[핵심 전략 가이드]\n - 정규 수강 3학기(63학점) 기준, 행정관리사 2급(20) + 네트워크 2급(14) + ADsP(14)를 기본 탑재하면 순수 자격증으로만 48학점이 확보됩니다.";
+                found = true;
+            }
+            if (/[경영|통계|경제|회계]/.test(dept)) {
+                outText += "[경영학사 최단기 패스 포트폴리오 군]\n • 행정관리사 2급 (20학점) + 행정관리사 3급 (14학점) 연속 매칭 구조 패스 추천\n • ADsP (14학점 - 비즈니스 데이터 특화 가산)\n • 컴퓨터활용능력 2급 (6학점)\n";
+                found = true;
+            }
+            if(!found) {
+                outText += "[공통 추천 가산점 스펙트럼 안내]\n • 소속 학과 분류 무관 행정관리사 2급(20학점)과 컴퓨터활용능력 2급(6학점)을 활용하는 것이 가장 유리합니다.";
+            }
+            recommendOutput.textContent = outText;
+        });
+
+        // 140학점 계산 및 통합 모달 리포트 출력 제어 엔진
+        document.getElementById('btn-calculate').addEventListener('click', function() {
+            const univName = document.getElementById('txt-univ').value.trim();
+            const semesterCount = parseInt(document.getElementById('txt-semester').value) || 0;
+            const subjectCredits = parseInt(document.getElementById('txt-subject-credits').value) || 0;
+
+            let totalSum = 0;
+            if (univName.includes("동국대듀이카") || univName.includes("듀이카")) {
+                totalSum += (semesterCount * 21);
+            } else {
+                totalSum += (semesterCount * 18);
+            }
+            totalSum += subjectCredits;
+
+            if(document.getElementById('chk-net2').checked) totalSum += 14;
+            if(document.getElementById('chk-admin2').checked) totalSum += 20;
+            if(document.getElementById('chk-admin3').checked) totalSum += 14;
+            if(document.getElementById('chk-adsp').checked) totalSum += 14;
+            if(document.getElementById('chk-complit2').checked) totalSum += 6;
+
+            totalSum += parseInt(document.getElementById('combo-self1').value) || 0;
+            totalSum += parseInt(document.getElementById('combo-self2').value) || 0;
+
+            let leftCredits = 140 - totalSum;
+            if(leftCredits < 0) leftCredits = 0;
+
+            document.getElementById('lbl-total-score').textContent = `현재 누적 취득: ${totalSum} / 140 학점`;
+            document.getElementById('lbl-left-score').textContent = `졸업까지 남은 잔여 학점: ${leftCredits} 학점`;
+
+            let advice = "\n----------------------------------------\n[실시간 AI 부족 학점 보충 컨설팅 리포트]\n";
+            if(leftCredits === 0) {
+                advice += "▶ 축하합니다! 140학점 학위 취득 조건을 완벽하게 완수하셨습니다.";
+            } else {
+                let reqSelf1 = Math.ceil(leftCredits / 4);
+                let reqSelf2 = Math.ceil(leftCredits / 5);
+                advice += `▶ 요건 충족까지 총 [ ${leftCredits} 학점 ]의 추가 보충이 권장됩니다.\n\n`;
+                advice += ` ① 독학사 1단계 대체 시: 교양 총 [ ${reqSelf1 > 5 ? "5과목 상한 초과/자격증 추가 요망" : reqSelf1 + "과목"} ] 합격 필요\n`;
+                advice += ` ② 독학사 2단계 대체 시: 전공 총 [ ${reqSelf2 > 6 ? "6과목 상한 초과/자격증 추가 요망" : reqSelf2 + "과목"} ] 합격 필요\n`;
+                advice += ` ③ 미취득 고효율 자격증 추천 가이드:\n     `;
+
+                let recCerts = [];
+                if(!document.getElementById('chk-admin2').checked) recCerts.push("행정관리사 2급(20학점)");
+                if(!document.getElementById('chk-net2').checked) recCerts.push("네트워크관리사 2급(14학점)");
+                if(!document.getElementById('chk-adsp').checked) recCerts.push("ADsP(14학점)");
+
+                if(recCerts.length === 0) {
+                    advice += "중요 고효율 자격증들을 이미 모두 선택하셨습니다. 남은 점수는 독학사 과목 합격 전략에 전념해 주세요.";
+                } else {
+                    advice += "현재 선택하지 않으신 [ ";
+                    for(let iCnt = 0; iCnt < recCerts.length; iCnt++) {
+                        advice += recCerts[iCnt];
+                        if(iCnt < recCerts.length - 1) advice += ", ";
+                    }
+                    advice += " ] 자격을 확보하시면 독학사 부담을 극적으로 낮출 수 있습니다.";
+                }
+            }
+
+            const baseClassCredits = (univName.includes("듀이카") ? (semesterCount * 21) : (semesterCount * 18));
+            alert(`■ [${univName}] 정밀 학점 시뮬레이션 결과 ■\n\n• 정규 수업 이수 환산 학점: ${baseClassCredits} 학점\n• 자격증 및 독학사 인정 가산 학점: ${totalSum - baseClassCredits - subjectCredits} 학점\n• 기타 개별 이수 학점: ${subjectCredits} 학점\n========================================\n▶ 현재 최종 누적 학점: ${totalSum} / 140 학점\n▶ 학위 취득 잔여 학점: ${leftCredits} 학점\n${advice}`);
+        });
+
+        // 리셋 핸들러
+        document.getElementById('btn-reset').addEventListener('click', function() {
+            txtSearch.value = "";
+            txtDept.value = "컴퓨터공학과";
+            document.getElementById('txt-univ').value = "동국대듀이카";
+            document.getElementById('txt-semester').value = "3";
+            document.getElementById('txt-subject-credits').value = "0";
+            
+            document.getElementById('chk-net2').checked = false;
+            document.getElementById('chk-admin2').checked = false;
+            document.getElementById('chk-admin3').checked = false;
+            document.getElementById('chk-adsp').checked = false;
+            document.getElementById('chk-complit2').checked = false;
+
+            document.getElementById('combo-self1').selectedIndex = 0;
+            document.getElementById('combo-self2').selectedIndex = 0;
+            
+            lblResName.textContent = "자격증 목록을 누르거나 검색창에 입력해 주세요.";
+            lblResCat.textContent = "분류 등급: -";
+            lblResCost.textContent = "표준 응시료: -";
+            certDateOutput.textContent = "시험 세부 연간 일정이 여기에 표시됩니다.";
+            recommendOutput.textContent = "학과별 연계 자격증 및 학점은행 특화 스케줄 로드맵이 다각도로 분석 제안됩니다.";
+            document.getElementById('lbl-total-score').textContent = "현재 누적 취득: 0 / 140 학점";
+            document.getElementById('lbl-left-score').textContent = "졸업까지 남은 잔여 학점: 140 학점";
+
+            const siblings = certListUl.querySelectorAll('li');
+            for(let iCnt=0; iCnt<siblings.length; iCnt++) siblings[iCnt].classList.remove('active');
+
+            btnGoWeb.href = "#";
+            btnGoWeb.classList.remove('active');
+            btnGoWeb.style.pointerEvents = "none";
+        });
+    </script>
+</body>
+</html>
